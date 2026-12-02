@@ -1,66 +1,88 @@
+
 import pygame
 
+# Initialize Pygame
 pygame.init()
 
-# Window settings
-WIDTH = 800
-HEIGHT = 600
+# Create the game window
+screen = pygame.display.set_mode((800, 600))
+pygame.display.set_caption("Moving Ball with Fading Trail")
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Red Ball")
-
-clock = pygame.time.Clock()
+# Colors
+WHITE = (255, 255, 255)
+PINK = (255, 105, 180)
 
 # Ball settings
-x = WIDTH // 2
-y = HEIGHT // 2
-
+x = 400
+y = 300
 radius = 25
-move = 20
+STEP = 20
 
-def draw_ball():
-    pygame.draw.circle(
-        screen,
-        "red",
-        (x, y),
-        radius
-    )
+trail = []
+MAX_TRAIL_LENGTH = 15
 
+# Game loop settings
 running = True
+clock = pygame.time.Clock()
 
 while running:
 
-    for action in pygame.event.get():
-
-        if action.type == pygame.QUIT:
+    # Handle events
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
             running = False
 
-        elif action.type == pygame.KEYDOWN:
+    # Get keyboard input
+    keys = pygame.key.get_pressed()
 
-            if action.key == pygame.K_UP:
-                if y - move >= radius:
-                    y -= move
+    if keys[pygame.K_LEFT]:
+        x -= STEP
 
-            elif action.key == pygame.K_DOWN:
-                if y + move <= HEIGHT - radius:
-                    y += move
+    if keys[pygame.K_RIGHT]:
+        x += STEP
 
-            elif action.key == pygame.K_LEFT:
-                if x - move >= radius:
-                    x -= move
+    if keys[pygame.K_UP]:
+        y -= STEP
 
-            elif action.key == pygame.K_RIGHT:
-                if x + move <= WIDTH - radius:
-                    x += move
+    if keys[pygame.K_DOWN]:
+        y += STEP
 
-    # Draw background
-    screen.fill("white")
+    # Keep the ball inside the window
+    x = max(radius, min(800 - radius, x))
+    y = max(radius, min(600 - radius, y))
 
-    # Draw ball
-    draw_ball()
+    # Store the current ball position
+    trail.append((x, y))
 
+    if len(trail) > MAX_TRAIL_LENGTH:
+        trail.pop(0)
+
+    # Clear the screen
+    screen.fill(WHITE)
+
+    for i, pos in enumerate(trail):
+        fade = (i + 1) / len(trail)
+
+        trail_radius = max(2, int(5 * fade))
+        green = int(105 + 150 * (1 - fade))
+        blue = int(180 + 75 * (1 - fade))
+        trail_color = (255, green, blue)
+
+        pygame.draw.circle(
+            screen,
+            trail_color,
+            pos,
+            trail_radius
+        )
+
+    # Draw the ball
+    pygame.draw.circle(screen, PINK, (x, y), radius)
+
+    # Update the display
     pygame.display.flip()
 
+    # Control FPS
     clock.tick(60)
 
+# Quit Pygame
 pygame.quit()

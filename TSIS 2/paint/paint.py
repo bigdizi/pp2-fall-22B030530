@@ -49,16 +49,18 @@ COLORS = [
     (0, 200, 200),
     (120, 70, 30),
     (100, 100, 100),
-    (255, 255, 255),
+    (255, 255, 255)
 ]
 
 current_color = BLACK
+
 brush_sizes = [2, 5, 10]
 brush_size = 5
 
 # Available tools
 TOOLS = [
     "Pencil",
+    "Rainbow Pencil",
     "Line",
     "Rectangle",
     "Circle",
@@ -80,6 +82,9 @@ start_pos = None
 last_pos = None
 current_pos = None
 
+# Rainbow Pencil variable
+rainbow_hue = 0
+
 # Text tool variables
 text_active = False
 text_position = None
@@ -97,8 +102,66 @@ def canvas_position(pos):
 # Draw a line with round ends
 def draw_line(surface, color, start, end, width):
     pygame.draw.line(surface, color, start, end, width)
-    pygame.draw.circle(surface, color, start, max(1, width // 2))
-    pygame.draw.circle(surface, color, end, max(1, width // 2))
+
+    pygame.draw.circle(
+        surface, color, start, max(1, width // 2)
+    )
+
+    pygame.draw.circle(
+        surface, color, end, max(1, width // 2)
+    )
+
+
+# Rainbow Pencil
+def draw_rainbow_line(surface, start, end, width, hue):
+
+    dx = end[0] - start[0]
+    dy = end[1] - start[1]
+
+    distance = math.hypot(dx, dy)
+
+    steps = max(1, int(distance))
+
+    previous_pos = start
+
+    for i in range(steps + 1):
+
+        progress = i / steps
+
+        x = int(start[0] + dx * progress)
+        y = int(start[1] + dy * progress)
+
+        current_point = (x, y)
+
+        # Change hue smoothly along the stroke
+        current_hue = (hue + distance * progress * 1.5) % 360
+
+        # Create HSV color
+        rainbow_color = pygame.Color(0)
+        rainbow_color.hsva = (current_hue, 100, 100, 100)
+
+        # Draw small connected segments
+        pygame.draw.line(
+            surface,
+            rainbow_color,
+            previous_pos,
+            current_point,
+            width
+        )
+
+        pygame.draw.circle(
+            surface,
+            rainbow_color,
+            current_point,
+            max(1, width // 2)
+        )
+
+        previous_pos = current_point
+
+    # Return updated hue for the next segment
+    new_hue = (hue + distance * 1.5) % 360
+
+    return new_hue
 
 
 # Draw different shapes
@@ -108,50 +171,79 @@ def draw_shape(surface, tool, color, start, end, width):
     x2, y2 = end
 
     if tool == "Line":
+
         draw_line(surface, color, start, end, width)
 
     elif tool == "Rectangle":
-        rect = pygame.Rect(x1, y1, x2 - x1, y2 - y1)
+
+        rect = pygame.Rect(
+            x1, y1, x2 - x1, y2 - y1
+        )
+
         rect.normalize()
+
         pygame.draw.rect(surface, color, rect, width)
 
     elif tool == "Circle":
+
         radius = int(math.hypot(x2 - x1, y2 - y1))
-        pygame.draw.circle(surface, color, start, radius, width)
+
+        pygame.draw.circle(
+            surface, color, start, radius, width
+        )
 
     elif tool == "Square":
+
         side = max(abs(x2 - x1), abs(y2 - y1))
 
         new_x = x1 + side if x2 >= x1 else x1 - side
         new_y = y1 + side if y2 >= y1 else y1 - side
 
-        rect = pygame.Rect(x1, y1, new_x - x1, new_y - y1)
+        rect = pygame.Rect(
+            x1, y1, new_x - x1, new_y - y1
+        )
+
         rect.normalize()
+
         pygame.draw.rect(surface, color, rect, width)
 
     elif tool == "Right Triangle":
+
         points = [
             (x1, y1),
             (x2, y1),
             (x1, y2)
         ]
-        pygame.draw.polygon(surface, color, points, width)
+
+        pygame.draw.polygon(
+            surface, color, points, width
+        )
 
     elif tool == "Equilateral":
+
         side = abs(x2 - x1)
-        triangle_height = int(side * math.sqrt(3) / 2)
+
+        triangle_height = int(
+            side * math.sqrt(3) / 2
+        )
 
         direction = 1 if y2 >= y1 else -1
 
         points = [
             (x1, y1),
             (x2, y1),
-            ((x1 + x2) // 2, y1 + direction * triangle_height)
+            (
+                (x1 + x2) // 2,
+                y1 + direction * triangle_height
+            )
         ]
 
-        pygame.draw.polygon(surface, color, points, width)
+        pygame.draw.polygon(
+            surface, color, points, width
+        )
 
     elif tool == "Rhombus":
+
         left = min(x1, x2)
         right = max(x1, x2)
         top = min(y1, y2)
@@ -167,7 +259,9 @@ def draw_shape(surface, tool, color, start, end, width):
             (left, center_y)
         ]
 
-        pygame.draw.polygon(surface, color, points, width)
+        pygame.draw.polygon(
+            surface, color, points, width
+        )
 
 
 # Flood Fill algorithm
@@ -175,8 +269,10 @@ def flood_fill(surface, position, fill_color):
 
     x, y = position
 
-    if not (0 <= x < surface.get_width()
-            and 0 <= y < surface.get_height()):
+    if not (
+        0 <= x < surface.get_width()
+        and 0 <= y < surface.get_height()
+    ):
         return
 
     target_color = surface.get_at((x, y))
@@ -188,10 +284,13 @@ def flood_fill(surface, position, fill_color):
     pixels = deque([(x, y)])
 
     while pixels:
+
         px, py = pixels.popleft()
 
-        if not (0 <= px < surface.get_width()
-                and 0 <= py < surface.get_height()):
+        if not (
+            0 <= px < surface.get_width()
+            and 0 <= py < surface.get_height()
+        ):
             continue
 
         if surface.get_at((px, py)) != target_color:
@@ -208,9 +307,11 @@ def flood_fill(surface, position, fill_color):
 # Save canvas as PNG
 def save_canvas():
 
-    SAVE_DIR.mkdir(exist_ok=True)
+    SAVE_DIR.mkdir(parents=True, exist_ok=True)
 
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d_%H-%M-%S"
+    )
 
     filename = SAVE_DIR / f"painting_{timestamp}.png"
 
@@ -229,6 +330,7 @@ def draw_toolbar():
     )
 
     title = font.render("PAINT TOOLS", True, BLACK)
+
     screen.blit(title, (20, 12))
 
     # Tool buttons
@@ -236,25 +338,34 @@ def draw_toolbar():
 
         button_rect = pygame.Rect(
             15,
-            40 + i * 32,
+            40 + i * 29,
             180,
-            27
+            25
         )
 
         color = BLUE if current_tool == tool else WHITE
 
         pygame.draw.rect(screen, color, button_rect)
-        pygame.draw.rect(screen, DARK_GRAY, button_rect, 1)
+
+        pygame.draw.rect(
+            screen, DARK_GRAY, button_rect, 1
+        )
 
         text_color = WHITE if current_tool == tool else BLACK
 
-        label = small_font.render(tool, True, text_color)
+        label = small_font.render(
+            tool, True, text_color
+        )
 
-        screen.blit(label, (button_rect.x + 8, button_rect.y + 5))
+        screen.blit(
+            label,
+            (button_rect.x + 8, button_rect.y + 5)
+        )
 
     # Color palette
     palette_title = font.render("COLORS", True, BLACK)
-    screen.blit(palette_title, (20, 435))
+
+    screen.blit(palette_title, (20, 430))
 
     for i, color in enumerate(COLORS):
 
@@ -262,17 +373,21 @@ def draw_toolbar():
         row = i // 4
 
         x = 20 + col * 43
-        y = 460 + row * 32
+        y = 455 + row * 32
 
         color_rect = pygame.Rect(x, y, 28, 24)
 
         pygame.draw.rect(screen, color, color_rect)
 
         border = BLUE if color == current_color else DARK_GRAY
-        pygame.draw.rect(screen, border, color_rect, 2)
+
+        pygame.draw.rect(
+            screen, border, color_rect, 2
+        )
 
     # Brush sizes
     size_title = font.render("BRUSH SIZE", True, BLACK)
+
     screen.blit(size_title, (20, 565))
 
     for i, size in enumerate(brush_sizes):
@@ -287,15 +402,27 @@ def draw_toolbar():
         color = BLUE if brush_size == size else WHITE
 
         pygame.draw.rect(screen, color, button_rect)
-        pygame.draw.rect(screen, DARK_GRAY, button_rect, 1)
 
-        label = small_font.render(str(size), True,
-                                  WHITE if brush_size == size else BLACK)
+        pygame.draw.rect(
+            screen, DARK_GRAY, button_rect, 1
+        )
 
-        screen.blit(label, (button_rect.x + 15, button_rect.y + 7))
+        label = small_font.render(
+            str(size),
+            True,
+            WHITE if brush_size == size else BLACK
+        )
+
+        screen.blit(
+            label,
+            (button_rect.x + 15, button_rect.y + 7)
+        )
 
     # Save information
-    save_text = small_font.render("Ctrl + S = Save PNG", True, BLACK)
+    save_text = small_font.render(
+        "Ctrl + S = Save PNG", True, BLACK
+    )
+
     screen.blit(save_text, (20, 650))
 
 
@@ -304,11 +431,10 @@ running = True
 
 while running:
 
-    mouse_position = pygame.mouse.get_pos()
-
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
+
             running = False
 
         # Keyboard controls
@@ -316,16 +442,20 @@ while running:
 
             # Save canvas with Ctrl + S
             if event.key == pygame.K_s and event.mod & pygame.KMOD_CTRL:
+
                 save_canvas()
 
             # Brush size shortcuts
             elif event.key == pygame.K_1:
+
                 brush_size = 2
 
             elif event.key == pygame.K_2:
+
                 brush_size = 5
 
             elif event.key == pygame.K_3:
+
                 brush_size = 10
 
             # Text editing
@@ -334,24 +464,36 @@ while running:
                 if event.key == pygame.K_RETURN:
 
                     if text_input:
+
                         text_surface = pygame.font.SysFont(
                             "Arial", 24
-                        ).render(text_input, True, current_color)
+                        ).render(
+                            text_input,
+                            True,
+                            current_color
+                        )
 
-                        canvas.blit(text_surface, text_position)
+                        canvas.blit(
+                            text_surface,
+                            text_position
+                        )
 
                     text_active = False
                     text_input = ""
 
                 elif event.key == pygame.K_ESCAPE:
+
                     text_active = False
                     text_input = ""
 
                 elif event.key == pygame.K_BACKSPACE:
+
                     text_input = text_input[:-1]
 
                 else:
+
                     if event.unicode and event.unicode.isprintable():
+
                         text_input += event.unicode
 
         # Mouse pressed
@@ -369,12 +511,13 @@ while running:
 
                         button_rect = pygame.Rect(
                             15,
-                            40 + i * 32,
+                            40 + i * 29,
                             180,
-                            27
+                            25
                         )
 
                         if button_rect.collidepoint(event.pos):
+
                             current_tool = tool
                             text_active = False
                             text_input = ""
@@ -387,12 +530,13 @@ while running:
 
                         color_rect = pygame.Rect(
                             20 + col * 43,
-                            460 + row * 32,
+                            455 + row * 32,
                             28,
                             24
                         )
 
                         if color_rect.collidepoint(event.pos):
+
                             current_color = color
 
                     # Select brush size
@@ -406,6 +550,7 @@ while running:
                         )
 
                         if button_rect.collidepoint(event.pos):
+
                             brush_size = size
 
                 # Canvas interaction
@@ -419,11 +564,16 @@ while running:
                     if current_tool == "Color Picker":
 
                         current_color = canvas.get_at(pos)[:3]
+
                         current_tool = "Pencil"
 
                     elif current_tool == "Fill":
 
-                        flood_fill(canvas, pos, current_color)
+                        flood_fill(
+                            canvas,
+                            pos,
+                            current_color
+                        )
 
                     elif current_tool == "Text":
 
@@ -439,6 +589,25 @@ while running:
                         pygame.draw.circle(
                             canvas,
                             current_color,
+                            pos,
+                            max(1, brush_size // 2)
+                        )
+
+                    elif current_tool == "Rainbow Pencil":
+
+                        drawing = True
+                        last_pos = pos
+                        rainbow_hue = 0
+
+                        rainbow_color = pygame.Color(0)
+
+                        rainbow_color.hsva = (
+                            rainbow_hue, 100, 100, 100
+                        )
+
+                        pygame.draw.circle(
+                            canvas,
+                            rainbow_color,
                             pos,
                             max(1, brush_size // 2)
                         )
@@ -467,9 +636,29 @@ while running:
 
             if event.button == 1 and drawing:
 
-                if current_tool not in ["Pencil", "Eraser"]:
+                if current_tool not in [
+                    "Pencil",
+                    "Rainbow Pencil",
+                    "Eraser"
+                ]:
 
-                    end_pos = canvas_position(event.pos)
+                    mx = max(
+                        CANVAS_X,
+                        min(
+                            event.pos[0],
+                            CANVAS_X + CANVAS_WIDTH - 1
+                        )
+                    )
+
+                    my = max(
+                        CANVAS_Y,
+                        min(
+                            event.pos[1],
+                            CANVAS_Y + CANVAS_HEIGHT - 1
+                        )
+                    )
+
+                    end_pos = canvas_position((mx, my))
 
                     draw_shape(
                         canvas,
@@ -493,8 +682,15 @@ while running:
                 mx, my = event.pos
 
                 # Keep drawing inside the canvas
-                mx = max(CANVAS_X, min(mx, CANVAS_X + CANVAS_WIDTH - 1))
-                my = max(CANVAS_Y, min(my, CANVAS_Y + CANVAS_HEIGHT - 1))
+                mx = max(
+                    CANVAS_X,
+                    min(mx, CANVAS_X + CANVAS_WIDTH - 1)
+                )
+
+                my = max(
+                    CANVAS_Y,
+                    min(my, CANVAS_Y + CANVAS_HEIGHT - 1)
+                )
 
                 pos = canvas_position((mx, my))
 
@@ -506,6 +702,18 @@ while running:
                         last_pos,
                         pos,
                         brush_size
+                    )
+
+                    last_pos = pos
+
+                elif current_tool == "Rainbow Pencil":
+
+                    rainbow_hue = draw_rainbow_line(
+                        canvas,
+                        last_pos,
+                        pos,
+                        brush_size,
+                        rainbow_hue
                     )
 
                     last_pos = pos
@@ -523,6 +731,7 @@ while running:
                     last_pos = pos
 
                 else:
+
                     current_pos = pos
 
     # Draw everything
@@ -541,7 +750,11 @@ while running:
     )
 
     # Live preview for shapes and straight lines
-    if drawing and current_tool not in ["Pencil", "Eraser"]:
+    if drawing and current_tool not in [
+        "Pencil",
+        "Rainbow Pencil",
+        "Eraser"
+    ]:
 
         preview = canvas.copy()
 
@@ -561,7 +774,11 @@ while running:
 
         preview_text = pygame.font.SysFont(
             "Arial", 24
-        ).render(text_input + "|", True, current_color)
+        ).render(
+            text_input + "|",
+            True,
+            current_color
+        )
 
         screen.blit(
             preview_text,
